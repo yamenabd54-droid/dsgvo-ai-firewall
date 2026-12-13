@@ -6,102 +6,158 @@
 <title>DSGVO Shield — Enterprise AI Firewall &amp; EU AI Act Governance</title>
 <style>
   :root {
-    --bg: #050811;
-    --panel: rgba(13, 20, 36, 0.88);
-    --border: rgba(34, 211, 238, 0.22);
+    --bg: #040710;
+    --panel: rgba(13, 21, 38, 0.90);
+    --border: rgba(34, 211, 238, 0.24);
     --cyan: #22d3ee;
     --emerald: #10b981;
     --amber: #f59e0b;
     --rose: #f43f5e;
+    --violet: #a855f7;
     --text: #f1f5f9;
     --muted: #94a3b8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-    background: radial-gradient(circle at 10% 10%, rgba(34,211,238,0.12), transparent 35%),
-                radial-gradient(circle at 90% 15%, rgba(16,185,129,0.10), transparent 35%),
+    background: radial-gradient(circle at 8% 8%, rgba(34,211,238,0.14), transparent 36%),
+                radial-gradient(circle at 92% 12%, rgba(16,185,129,0.12), transparent 38%),
+                radial-gradient(circle at 50% 95%, rgba(168,85,247,0.10), transparent 40%),
                 var(--bg);
     color: var(--text);
     min-height: 100vh;
-    padding: 20px;
+    padding: 18px 22px;
   }
   .topbar {
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
     padding: 14px 20px; border-radius: 16px;
-    background: var(--panel); border: 1px solid var(--border); margin-bottom: 16px;
+    background: var(--panel); border: 1px solid var(--border);
+    box-shadow: 0 12px 36px rgba(0,0,0,0.45); margin-bottom: 14px;
   }
-  .title h1 { font-size: 19px; letter-spacing: 0.4px; }
-  .title span { font-size: 12px; color: var(--muted); }
+  .title h1 { font-size: 20px; letter-spacing: 0.3px; display: flex; align-items: center; gap: 10px; }
+  .title span { font-size: 12px; color: var(--muted); display: block; margin-top: 2px; }
   .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .pill {
-    font-size: 11px; padding: 5px 11px; border-radius: 999px; font-weight: 600;
-    border: 1px solid rgba(16,185,129,0.45); background: rgba(16,185,129,0.12); color: #a7f3d0;
+    font-size: 11.5px; padding: 6px 12px; border-radius: 999px; font-weight: 700;
+    border: 1px solid rgba(16,185,129,0.5); background: rgba(16,185,129,0.14); color: #a7f3d0;
   }
   .pill.cyan { border-color: rgba(34,211,238,0.45); background: rgba(34,211,238,0.12); color: #cffafe; }
-  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+  .pill.danger { border-color: rgba(244,63,94,0.6); background: rgba(244,63,94,0.18); color: #fecdd3; }
+
+  /* LIVE PIPELINE ARCHITECTURE BAR */
+  .flow {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px;
+  }
+  .step {
+    background: var(--panel); border: 1px solid rgba(148,163,184,0.2); border-radius: 14px;
+    padding: 11px 13px; position: relative; transition: all 0.25s ease;
+  }
+  .step.active { border-color: var(--cyan); box-shadow: 0 0 18px rgba(34,211,238,0.22); }
+  .step.warn { border-color: var(--rose); box-shadow: 0 0 18px rgba(244,63,94,0.24); }
+  .step.ok { border-color: var(--emerald); box-shadow: 0 0 18px rgba(16,185,129,0.22); }
+  .step-num { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: var(--cyan); text-transform: uppercase; }
+  .step-name { font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .step-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
   .kpi {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 15px;
   }
   .kpi .v { font-size: 24px; font-weight: 800; color: var(--cyan); }
-  .kpi .l { font-size: 11px; color: var(--muted); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.6px; }
-  .grid { display: grid; grid-template-columns: 420px 1fr; gap: 16px; align-items: start; }
+  .kpi .l { font-size: 10.5px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.6px; }
+  .grid { display: grid; grid-template-columns: 440px 1fr; gap: 16px; align-items: start; }
   .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-bottom: 16px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 17px; margin-bottom: 14px;
   }
   .card h2 {
-    font-size: 13px; text-transform: uppercase; letter-spacing: 0.9px; color: var(--cyan);
-    display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+    font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.9px; color: var(--cyan);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 11px;
   }
-  label { display: block; font-size: 12px; color: var(--muted); margin: 9px 0 4px; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .preset {
+    font-size: 11px; padding: 6px 10px; border-radius: 9px; cursor: pointer; font-weight: 600;
+    background: rgba(30,41,59,0.92); color: #e2e8f0; border: 1px solid rgba(56,189,248,0.28);
+  }
+  .preset:hover { border-color: var(--cyan); background: rgba(34,211,238,0.14); }
+  label { display: block; font-size: 11.5px; color: var(--muted); margin: 8px 0 4px; }
   input, select, textarea {
     width: 100%; padding: 9px 11px; border-radius: 10px;
-    border: 1px solid rgba(148,163,184,0.25); background: rgba(2,6,23,0.8); color: var(--text); font-size: 13px;
+    border: 1px solid rgba(148,163,184,0.25); background: rgba(2,6,23,0.82); color: var(--text); font-size: 12.5px;
   }
-  textarea { min-height: 92px; resize: vertical; }
+  textarea { min-height: 78px; resize: vertical; }
   .btn {
-    padding: 10px 14px; border: none; border-radius: 10px; font-weight: 700; font-size: 12.5px; cursor: pointer;
+    padding: 9px 14px; border: none; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer;
     background: linear-gradient(135deg, var(--cyan), var(--emerald)); color: #020617;
   }
-  .btn.full { width: 100%; margin-top: 12px; }
+  .btn.full { width: 100%; margin-top: 10px; padding: 11px; font-size: 13px; }
   .btn.sec {
     background: rgba(30,41,59,0.92); color: var(--text); border: 1px solid var(--border);
-    text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 11.5px;
   }
   .btn.danger { background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.5); }
   .result {
-    margin-top: 12px; padding: 12px; border-radius: 12px; background: #020617;
-    border: 1px solid rgba(34,211,238,0.22); font-size: 12.5px; line-height: 1.5;
+    margin-top: 11px; padding: 12px; border-radius: 12px; background: #020617;
+    border: 1px solid rgba(34,211,238,0.26); font-size: 12px; line-height: 1.5;
   }
-  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; margin-right: 6px; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800; margin-right: 6px; }
   .tag.HIGH { background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.5); }
   .tag.MEDIUM { background: rgba(245,158,11,0.2); color: #fde68a; border: 1px solid rgba(245,158,11,0.5); }
   .tag.LOW { background: rgba(16,185,129,0.2); color: #a7f3d0; border: 1px solid rgba(16,185,129,0.5); }
   .hitl-item {
     padding: 12px; border-radius: 12px; background: rgba(244,63,94,0.08);
-    border: 1px solid rgba(244,63,94,0.35); margin-bottom: 10px; font-size: 12.5px;
+    border: 1px solid rgba(244,63,94,0.38); margin-bottom: 10px; font-size: 12px;
   }
-  .hitl-controls { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+  .hitl-controls { display: flex; gap: 8px; margin-top: 9px; align-items: center; flex-wrap: wrap; }
   .hitl-controls select { width: auto; flex: 1; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid rgba(148,163,184,0.14); vertical-align: top; }
-  th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid rgba(148,163,184,0.14); vertical-align: top; }
+  th { color: var(--muted); font-size: 10.5px; text-transform: uppercase; }
   .hash { font-family: Consolas, monospace; color: var(--emerald); font-size: 11px; }
-  @media (max-width: 980px) { .grid, .kpis { grid-template-columns: 1fr; } }
+  @media (max-width: 1020px) { .grid, .kpis, .flow { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
   <header class="topbar">
     <div class="title">
-      <h1>🛡️ DSGVO Shield — Enterprise AI Firewall</h1>
-      <span>Auto-PII Redaction · Local Ollama Routing · Human-in-the-Loop · SHA-256 Audit Chain · n8n Proxy</span>
+      <h1>🛡️ DSGVO Shield <span style="font-size:12px;font-weight:700;color:var(--emerald);background:rgba(16,185,129,0.14);padding:3px 9px;border-radius:999px;border:1px solid rgba(16,185,129,0.4);">EU AI Act Ready</span></h1>
+      <span id="subTitle">Enterprise AI Firewall · Auto-PII Redaction · Sovereign Local Ollama Routing · Human-in-the-Loop · SHA-256 Audit Chain</span>
     </div>
     <div class="pills">
+      <button class="btn sec" onclick="toggleLang()" id="langBtn">🇩🇪 Deutsch</button>
+      <button class="btn sec" onclick="copyN8n()" id="n8nBtn">Copy n8n Node JSON</button>
       <span id="chainBadge" class="pill">● SHA-256 Chain Verified</span>
-      <span class="pill cyan">POST /v1/guard/execute</span>
       <a class="btn sec" href="/api/compliance/export" download="dsgvo_shield_compliance_report.json">Export EU AI Act Report</a>
     </div>
   </header>
+
+  <!-- LIVE 5-STEP VISUAL ARCHITECTURE FLOW -->
+  <section class="flow">
+    <div class="step active" id="st1">
+      <div class="step-num">Step 1 · Ingress</div>
+      <div class="step-name">n8n / AI Agent</div>
+      <div class="step-sub">POST /v1/guard/execute</div>
+    </div>
+    <div class="step" id="st2">
+      <div class="step-num">Step 2 · Privacy</div>
+      <div class="step-name">German PII Redactor</div>
+      <div class="step-sub">IBAN · Email · Phone · ID</div>
+    </div>
+    <div class="step" id="st3">
+      <div class="step-num">Step 3 · Sovereignty</div>
+      <div class="step-name">Model Router</div>
+      <div class="step-sub">PII → Local Ollama Only</div>
+    </div>
+    <div class="step" id="st4">
+      <div class="step-num">Step 4 · Governance</div>
+      <div class="step-name">HITL Approval Gate</div>
+      <div class="step-sub">Assigned vs. Actual Actor</div>
+    </div>
+    <div class="step ok" id="st5">
+      <div class="step-num">Step 5 · Compliance</div>
+      <div class="step-name">SHA-256 Audit Chain</div>
+      <div class="step-sub">Tamper-Proof JSONL</div>
+    </div>
+  </section>
 
   <section class="kpis">
     <div class="kpi"><div class="v" id="kReq">0</div><div class="l">Inspected Requests</div></div>
@@ -112,15 +168,21 @@
   </section>
 
   <main class="grid">
-    <!-- SIMULATOR / N8N PROXY TESTER -->
+    <!-- LEFT: 1-CLICK SCENARIOS & PROXY TESTER -->
     <section class="card">
-      <h2><span>1. n8n / AI Agent Firewall Tester</span></h2>
+      <h2><span id="hTest">1. Live Client Demo &amp; n8n Proxy Tester</span></h2>
+      <div class="presets">
+        <button class="preset" onclick="loadPreset('iban')">🔴 Invoice + IBAN Leak</button>
+        <button class="preset" onclick="loadPreset('support')">🟡 Support Draft (PII)</button>
+        <button class="preset" onclick="loadPreset('safe')">🟢 Safe Policy Query</button>
+      </div>
+
       <label>Agent Action</label>
       <select id="action">
         <option value="send_email" selected>send_email (HIGH RISK — HITL Gate)</option>
         <option value="update_invoice">update_invoice (HIGH RISK — HITL Gate)</option>
-        <option value="create_draft">create_draft (MEDIUM RISK)</option>
-        <option value="read_only">read_only (LOW RISK)</option>
+        <option value="create_draft">create_draft (MEDIUM RISK — Auto Redact)</option>
+        <option value="read_only">read_only (LOW RISK — Allowed)</option>
       </select>
 
       <label>Target Record</label>
@@ -129,22 +191,25 @@
       <label>Assigned Reviewer</label>
       <input id="reviewer" value="Data Protection Officer (DPO)" />
 
-      <label>Agent Payload (Contains German PII for Live Redaction Test)</label>
+      <label>Incoming Agent Payload (Test Live German PII Redaction)</label>
       <textarea id="payload">Bitte Rechnung an max.mustermann@beispiel.de senden, Rückruf unter +49 176 99887766, IBAN DE89 3704 0044 0532 0130 00 für Gutschrift hinterlegen.</textarea>
 
-      <button class="btn full" onclick="sendGuard()">Run Through DSGVO Shield Proxy</button>
+      <button class="btn full" onclick="sendGuard()" id="runBtn">Run Through DSGVO Shield Proxy</button>
       <div id="lastResult" class="result" style="display:none;"></div>
     </section>
 
-    <!-- RIGHT COLUMN: HITL QUEUE + CRYPTOGRAPHIC AUDIT CHAIN -->
+    <!-- RIGHT: HITL QUEUE + CRYPTOGRAPHIC AUDIT CHAIN -->
     <div>
       <section class="card">
-        <h2><span>2. Human-in-the-Loop Approval Gate</span><button class="btn sec" onclick="refreshState()">Refresh</button></h2>
+        <h2><span id="hHitl">2. Human-in-the-Loop Approval Gate</span><button class="btn sec" onclick="refreshState()">Refresh</button></h2>
         <div id="hitlQueue"><p style="color:var(--muted);font-size:12.5px;">No high-risk actions awaiting approval.</p></div>
       </section>
 
       <section class="card">
-        <h2><span>3. Tamper-Proof SHA-256 Audit Chain</span><button class="btn sec" onclick="verifyChain()">Verify Chain Integrity</button></h2>
+        <h2>
+          <span id="hAudit">3. Tamper-Proof SHA-256 Audit Chain</span>
+          <button class="btn sec" onclick="verifyChain()">Verify Integrity</button>
+        </h2>
         <table>
           <thead><tr><th>#</th><th>Time</th><th>Event</th><th>Details</th><th>SHA-256</th></tr></thead>
           <tbody id="auditBody"></tbody>
@@ -154,6 +219,84 @@
   </main>
 
 <script>
+  let uiLang = "EN";
+
+  const PRESETS = {
+    iban: {
+      action: "send_email",
+      target: "ERP / Invoices / INV-2026-8841",
+      reviewer: "Data Protection Officer (DPO)",
+      text: "Bitte Rechnung an max.mustermann@beispiel.de senden, Rückruf unter +49 176 99887766, IBAN DE89 3704 0044 0532 0130 00 für Gutschrift hinterlegen."
+    },
+    support: {
+      action: "create_draft",
+      target: "CRM / Tickets / TCK-4092",
+      reviewer: "Customer Success Lead",
+      text: "Kunde anna.schmidt@kunde.de bittet um Lieferstatus-Update unter +49 151 22334455."
+    },
+    safe: {
+      action: "read_only",
+      target: "KnowledgeBase / Public_FAQ",
+      reviewer: "Auto-Policy",
+      text: "Wie viele Urlaubstage erhalten Vollzeitmitarbeiter laut Unternehmensrichtlinie?"
+    }
+  };
+
+  function loadPreset(key) {
+    const p = PRESETS[key];
+    document.getElementById("action").value = p.action;
+    document.getElementById("target").value = p.target;
+    document.getElementById("reviewer").value = p.reviewer;
+    document.getElementById("payload").value = p.text;
+  }
+
+  function toggleLang() {
+    uiLang = uiLang === "EN" ? "DE" : "EN";
+    document.getElementById("langBtn").textContent = uiLang === "EN" ? "🇩🇪 Deutsch" : "🇬🇧 English";
+    document.getElementById("subTitle").textContent = uiLang === "DE"
+      ? "Enterprise KI-Firewall · Automatische PII-Schwärzung · Lokales Ollama-Routing · Human-in-the-Loop · SHA-256 Audit-Kette"
+      : "Enterprise AI Firewall · Auto-PII Redaction · Sovereign Local Ollama Routing · Human-in-the-Loop · SHA-256 Audit Chain";
+    document.getElementById("hTest").textContent = uiLang === "DE"
+      ? "1. Live Kunden-Demo & n8n Proxy-Tester"
+      : "1. Live Client Demo & n8n Proxy Tester";
+    document.getElementById("hHitl").textContent = uiLang === "DE"
+      ? "2. Human-in-the-Loop Freigabe-Gate"
+      : "2. Human-in-the-Loop Approval Gate";
+    document.getElementById("hAudit").textContent = uiLang === "DE"
+      ? "3. Manipulationssichere SHA-256 Audit-Kette"
+      : "3. Tamper-Proof SHA-256 Audit Chain";
+    document.getElementById("runBtn").textContent = uiLang === "DE"
+      ? "Durch DSGVO Shield Proxy prüfen"
+      : "Run Through DSGVO Shield Proxy";
+  }
+
+  function copyN8n() {
+    const snippet = JSON.stringify({
+      name: "DSGVO Shield Firewall Gate",
+      type: "n8n-nodes-base.httpRequest",
+      parameters: {
+        method: "POST",
+        url: "http://127.0.0.1:8920/v1/guard/execute",
+        sendBody: true,
+        specifyBody: "json",
+        jsonBody: "={{ { source: 'n8n', action: 'send_email', text: $json.message, assigned_reviewer: 'DPO' } }}"
+      }
+    }, null, 2);
+    navigator.clipboard?.writeText(snippet);
+    const btn = document.getElementById("n8nBtn");
+    btn.textContent = "✓ Copied n8n Node!";
+    setTimeout(() => { btn.textContent = "Copy n8n Node JSON"; }, 2200);
+  }
+
+  function highlightFlow(d) {
+    ["st1","st2","st3","st4","st5"].forEach(id => document.getElementById(id).className = "step");
+    document.getElementById("st1").classList.add("ok");
+    document.getElementById("st2").classList.add(d.pii_findings.length ? "warn" : "ok");
+    document.getElementById("st3").classList.add(d.route_model.includes("Ollama") ? "active" : "ok");
+    document.getElementById("st4").classList.add(d.decision === "HOLD_FOR_APPROVAL" ? "warn" : "ok");
+    document.getElementById("st5").classList.add("ok");
+  }
+
   async function sendGuard() {
     const res = await fetch("/v1/guard/execute", {
       method: "POST",
@@ -167,13 +310,14 @@
       })
     });
     const d = await res.json();
+    highlightFlow(d);
     const box = document.getElementById("lastResult");
     box.style.display = "block";
     box.innerHTML = `
       <div><span class="tag ${d.risk}">${d.risk} RISK</span><strong>${d.decision}</strong></div>
       <div style="margin-top:6px;color:var(--muted);">Route: <strong style="color:var(--emerald)">${d.route_model}</strong></div>
-      <div style="margin-top:6px;">Redacted Output: <code>${d.redacted_text}</code></div>
-      <div style="margin-top:6px;" class="hash">Audit SHA-256: ${d.audit_hash}…</div>
+      <div style="margin-top:6px;">Sanitized Output: <code>${d.redacted_text}</code></div>
+      <div style="margin-top:6px;" class="hash">SHA-256 Block: ${d.audit_hash}…</div>
     `;
     refreshState();
   }
@@ -185,6 +329,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, decision, actor })
     });
+    document.getElementById("st4").className = "step ok";
     refreshState();
   }
 
@@ -192,7 +337,8 @@
     const res = await fetch("/api/audit/verify");
     const v = await res.json();
     const badge = document.getElementById("chainBadge");
-    badge.textContent = v.valid ? `● SHA-256 Chain Verified (${v.checked} blocks)` : `✖ Chain Tampered at #${v.broken_at_seq}`;
+    badge.className = v.valid ? "pill" : "pill danger";
+    badge.textContent = v.valid ? `● SHA-256 Chain Verified (${v.checked} blocks)` : `✖ Tampered at #${v.broken_at_seq}`;
   }
 
   async function refreshState() {
@@ -205,16 +351,17 @@
     document.getElementById("kApp").textContent = s.metrics.approved_executed;
 
     const badge = document.getElementById("chainBadge");
+    badge.className = s.chain_status.valid ? "pill" : "pill danger";
     badge.textContent = s.chain_status.valid
       ? `● SHA-256 Chain Verified (${s.chain_status.checked} blocks)`
-      : `✖ Chain Tampered at #${s.chain_status.broken_at_seq}`;
+      : `✖ Tampered at #${s.chain_status.broken_at_seq}`;
 
     const q = document.getElementById("hitlQueue");
     q.innerHTML = s.pending_approvals.length ? s.pending_approvals.map(item => `
       <div class="hitl-item">
         <div><span class="tag HIGH">${item.id}</span><strong>${item.action}</strong> → ${item.target_record}</div>
-        <div style="margin-top:5px;color:var(--muted);">Assigned Reviewer: <strong>${item.assigned_reviewer}</strong> · Route: ${item.route_model}</div>
-        <div style="margin-top:5px;">Sanitized Payload: <code>${item.redacted_text}</code></div>
+        <div style="margin-top:4px;color:var(--muted);">Assigned Reviewer: <strong>${item.assigned_reviewer}</strong> · Route: ${item.route_model}</div>
+        <div style="margin-top:4px;">Sanitized Payload: <code>${item.redacted_text}</code></div>
         <div class="hitl-controls">
           <select id="actor-${item.id}">
             <option value="${item.assigned_reviewer}">Actual Actor: ${item.assigned_reviewer}</option>
@@ -225,7 +372,7 @@
           <button class="btn danger" onclick="decide('${item.id}', 'REJECT')">Reject &amp; Block</button>
         </div>
       </div>
-    `).join("") : `<p style="color:var(--muted);font-size:12.5px;">No high-risk actions awaiting approval.</p>`;
+    `).join("") : `<p style="color:var(--muted);font-size:12px;">No high-risk actions awaiting approval.</p>`;
 
     document.getElementById("auditBody").innerHTML = s.audit_entries.length ? s.audit_entries.map(e => `
       <tr>
