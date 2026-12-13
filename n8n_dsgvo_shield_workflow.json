@@ -1,0 +1,135 @@
+{
+  "name": "DSGVO_Shield_Live_Demo_v1",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dsgvo-demo",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wh-1",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "dsgvo-demo-webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8920/v1/guard/execute",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { source: 'n8n-live-demo', action: $json.body?.action || 'send_email', target_record: $json.body?.target_record || 'ERP / Invoices / INV-2026-9001', assigned_reviewer: 'Data Protection Officer (DPO)', text: $json.body?.text || 'Bitte Rechnung an max@beispiel.de, IBAN DE89 3704 0044 0532 0130 00, Tel +49 176 99887766 senden.' } }}",
+        "options": {}
+      },
+      "id": "http-2",
+      "name": "DSGVO Shield Firewall Gate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "ALLOWED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-3",
+      "name": "Is Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'EXECUTED', route: $json.route_model, redacted_text: $json.redacted_text, audit_hash: $json.audit_hash } }}",
+        "options": {}
+      },
+      "id": "resp-ok",
+      "name": "Respond Allowed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1020, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'HOLD_FOR_HUMAN_APPROVAL', approval_id: $json.approval?.id, risk: $json.risk, route: $json.route_model, redacted_text: $json.redacted_text, audit_hash: $json.audit_hash } }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "resp-hold",
+      "name": "Respond Held (HITL)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1020, 400]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "DSGVO Shield Firewall Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DSGVO Shield Firewall Gate": {
+      "main": [
+        [
+          {
+            "node": "Is Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Respond Allowed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Held (HITL)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
