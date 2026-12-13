@@ -21,7 +21,7 @@
         "url": "http://127.0.0.1:8920/v1/guard/execute",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { source: 'n8n-live-demo', action: $json.body?.action || 'send_email', target_record: $json.body?.target_record || 'ERP / Invoices / INV-2026-9001', assigned_reviewer: 'Data Protection Officer (DPO)', text: $json.body?.text || 'Bitte Rechnung an max@beispiel.de, IBAN DE89 3704 0044 0532 0130 00, Tel +49 176 99887766 senden.' } }}",
+        "jsonBody": "={{ { source: 'n8n-live-demo', agent_id: $json.body?.agent_id || 'agent-erp-invoicing-01', agent_owner: $json.body?.agent_owner || 'M. Weber (Finance)', approval_ref: $json.body?.approval_ref || 'POL-FIN-2026-04', action: $json.body?.action || 'send_email', target_record: $json.body?.target_record || 'ERP / Invoices / INV-2026-9001', assigned_reviewer: 'Data Protection Officer (DPO)', text: $json.body?.text || 'Bitte Rechnung an max@beispiel.de, IBAN DE89 3704 0044 0532 0130 00, Tel +49 176 99887766 senden.' } }}",
         "options": {}
       },
       "id": "http-2",

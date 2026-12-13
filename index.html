@@ -109,18 +109,28 @@
   }
   .hitl-controls { display: flex; gap: 8px; margin-top: 9px; align-items: center; flex-wrap: wrap; }
   .hitl-controls select { width: auto; flex: 1; }
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .attest-box {
+    padding: 11px 13px; border-radius: 12px; margin-bottom: 12px;
+    background: rgba(16,185,129,0.07); border: 1px solid rgba(16,185,129,0.32); font-size: 12px;
+  }
+  .attest-box.warn {
+    background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.38);
+  }
+  .attest-controls { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .attest-controls select, .attest-controls input { width: auto; flex: 1; min-width: 150px; padding: 7px 10px; font-size: 11.5px; }
   table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
   th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid rgba(148,163,184,0.14); vertical-align: top; }
   th { color: var(--muted); font-size: 10.5px; text-transform: uppercase; }
   .hash { font-family: Consolas, monospace; color: var(--emerald); font-size: 11px; }
-  @media (max-width: 1020px) { .grid, .kpis, .flow { grid-template-columns: 1fr; } }
+  @media (max-width: 1020px) { .grid, .kpis, .flow, .row3 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
   <header class="topbar">
     <div class="title">
-      <h1>🛡️ DSGVO Shield <span style="font-size:12px;font-weight:700;color:var(--emerald);background:rgba(16,185,129,0.14);padding:3px 9px;border-radius:999px;border:1px solid rgba(16,185,129,0.4);">EU AI Act Ready</span></h1>
-      <span id="subTitle">Enterprise AI Firewall · Auto-PII Redaction · Sovereign Local Ollama Routing · Human-in-the-Loop · SHA-256 Audit Chain</span>
+      <h1>🛡️ DSGVO Shield <span style="font-size:12px;font-weight:700;color:var(--emerald);background:rgba(16,185,129,0.14);padding:3px 9px;border-radius:999px;border:1px solid rgba(16,185,129,0.4);">v2.1 · EU AI Act &amp; ISO 42001</span></h1>
+      <span id="subTitle">Enterprise AI Firewall · Per-Agent Identity · Auto-PII Redaction · Local Ollama · HITL · Signed Audit Reviews</span>
     </div>
     <div class="pills">
       <button class="btn sec" onclick="toggleLang()" id="langBtn">🇩🇪 Deutsch</button>
@@ -133,9 +143,9 @@
   <!-- LIVE 5-STEP VISUAL ARCHITECTURE FLOW -->
   <section class="flow">
     <div class="step active" id="st1">
-      <div class="step-num">Step 1 · Ingress</div>
-      <div class="step-name">n8n / AI Agent</div>
-      <div class="step-sub">POST /v1/guard/execute</div>
+      <div class="step-num">Step 1 · Identity</div>
+      <div class="step-name">Agent &amp; Owner</div>
+      <div class="step-sub">agent_id · owner · ref</div>
     </div>
     <div class="step" id="st2">
       <div class="step-num">Step 2 · Privacy</div>
@@ -155,7 +165,7 @@
     <div class="step ok" id="st5">
       <div class="step-num">Step 5 · Compliance</div>
       <div class="step-name">SHA-256 Audit Chain</div>
-      <div class="step-sub">Tamper-Proof JSONL</div>
+      <div class="step-sub">Tamper-Proof + Signed Reviews</div>
     </div>
   </section>
 
@@ -175,6 +185,21 @@
         <button class="preset" onclick="loadPreset('iban')">🔴 Invoice + IBAN Leak</button>
         <button class="preset" onclick="loadPreset('support')">🟡 Support Draft (PII)</button>
         <button class="preset" onclick="loadPreset('safe')">🟢 Safe Policy Query</button>
+      </div>
+
+      <div class="row3">
+        <div>
+          <label>Agent ID</label>
+          <input id="agentId" value="agent-erp-invoicing-01" />
+        </div>
+        <div>
+          <label>Agent Owner</label>
+          <input id="agentOwner" value="M. Weber (Finance)" />
+        </div>
+        <div>
+          <label>Approval Ref</label>
+          <input id="approvalRef" value="POL-FIN-2026-04" />
+        </div>
       </div>
 
       <label>Agent Action</label>
@@ -210,6 +235,18 @@
           <span id="hAudit">3. Tamper-Proof SHA-256 Audit Chain</span>
           <button class="btn sec" onclick="verifyChain()">Verify Integrity</button>
         </h2>
+        <div id="attestBox" class="attest-box warn">
+          <div id="attestStatus">⚠️ No scheduled review attestation signed yet (audit control gap).</div>
+          <div class="attest-controls">
+            <select id="attestReviewer">
+              <option value="Data Protection Officer (DPO)">Reviewer: Data Protection Officer (DPO)</option>
+              <option value="Fractional CISO (ISO 42001)">Reviewer: Fractional CISO (ISO 42001)</option>
+              <option value="Head of IT Security">Reviewer: Head of IT Security</option>
+            </select>
+            <input id="attestNotes" placeholder="Review note (e.g. Weekly SOC 2 / EU AI Act Art. 12 check passed)" />
+            <button class="btn" onclick="signAttestation()" id="attestBtn">✓ Sign Review Attestation</button>
+          </div>
+        </div>
         <table>
           <thead><tr><th>#</th><th>Time</th><th>Event</th><th>Details</th><th>SHA-256</th></tr></thead>
           <tbody id="auditBody"></tbody>
@@ -223,18 +260,27 @@
 
   const PRESETS = {
     iban: {
+      agentId: "agent-erp-invoicing-01",
+      agentOwner: "M. Weber (Finance)",
+      approvalRef: "POL-FIN-2026-04",
       action: "send_email",
       target: "ERP / Invoices / INV-2026-8841",
       reviewer: "Data Protection Officer (DPO)",
       text: "Bitte Rechnung an max.mustermann@beispiel.de senden, Rückruf unter +49 176 99887766, IBAN DE89 3704 0044 0532 0130 00 für Gutschrift hinterlegen."
     },
     support: {
+      agentId: "agent-crm-support-02",
+      agentOwner: "S. Klein (Support Ops)",
+      approvalRef: "POL-CRM-2026-11",
       action: "create_draft",
       target: "CRM / Tickets / TCK-4092",
       reviewer: "Customer Success Lead",
       text: "Kunde anna.schmidt@kunde.de bittet um Lieferstatus-Update unter +49 151 22334455."
     },
     safe: {
+      agentId: "agent-kb-readonly-03",
+      agentOwner: "HR Knowledge Team",
+      approvalRef: "POL-HR-2026-01",
       action: "read_only",
       target: "KnowledgeBase / Public_FAQ",
       reviewer: "Auto-Policy",
@@ -244,6 +290,9 @@
 
   function loadPreset(key) {
     const p = PRESETS[key];
+    document.getElementById("agentId").value = p.agentId;
+    document.getElementById("agentOwner").value = p.agentOwner;
+    document.getElementById("approvalRef").value = p.approvalRef;
     document.getElementById("action").value = p.action;
     document.getElementById("target").value = p.target;
     document.getElementById("reviewer").value = p.reviewer;
@@ -279,7 +328,7 @@
         url: "http://127.0.0.1:8920/v1/guard/execute",
         sendBody: true,
         specifyBody: "json",
-        jsonBody: "={{ { source: 'n8n', action: 'send_email', text: $json.message, assigned_reviewer: 'DPO' } }}"
+        jsonBody: "={{ { source: 'n8n', agent_id: 'agent-erp-invoicing-01', agent_owner: 'M. Weber (Finance)', approval_ref: 'POL-FIN-2026-04', action: 'send_email', text: $json.message, assigned_reviewer: 'DPO' } }}"
       }
     }, null, 2);
     navigator.clipboard?.writeText(snippet);
@@ -303,6 +352,9 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         source: "n8n-production-agent",
+        agent_id: document.getElementById("agentId").value,
+        agent_owner: document.getElementById("agentOwner").value,
+        approval_ref: document.getElementById("approvalRef").value,
         action: document.getElementById("action").value,
         target_record: document.getElementById("target").value,
         assigned_reviewer: document.getElementById("reviewer").value,
@@ -315,7 +367,8 @@
     box.style.display = "block";
     box.innerHTML = `
       <div><span class="tag ${d.risk}">${d.risk} RISK</span><strong>${d.decision}</strong></div>
-      <div style="margin-top:6px;color:var(--muted);">Route: <strong style="color:var(--emerald)">${d.route_model}</strong></div>
+      <div style="margin-top:6px;color:var(--muted);">Identity: <strong style="color:var(--cyan)">${d.agent_identity.agent_id}</strong> · Owner: ${d.agent_identity.agent_owner} · Ref: ${d.agent_identity.approval_ref}</div>
+      <div style="margin-top:4px;color:var(--muted);">Route: <strong style="color:var(--emerald)">${d.route_model}</strong></div>
       <div style="margin-top:6px;">Sanitized Output: <code>${d.redacted_text}</code></div>
       <div style="margin-top:6px;" class="hash">SHA-256 Block: ${d.audit_hash}…</div>
     `;
@@ -330,6 +383,28 @@
       body: JSON.stringify({ id, decision, actor })
     });
     document.getElementById("st4").className = "step ok";
+    refreshState();
+  }
+
+  async function signAttestation() {
+    const reviewer = document.getElementById("attestReviewer").value;
+    const notes = document.getElementById("attestNotes").value;
+    const res = await fetch("/api/audit/attest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reviewer,
+        reviewer_role: reviewer,
+        review_scope: "Scheduled Audit Log Review (EU AI Act Art. 12 / ISO 42001)",
+        notes
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "Attestation failed");
+    } else {
+      document.getElementById("attestNotes").value = "";
+    }
     refreshState();
   }
 
@@ -356,10 +431,22 @@
       ? `● SHA-256 Chain Verified (${s.chain_status.checked} blocks)`
       : `✖ Tampered at #${s.chain_status.broken_at_seq}`;
 
+    const attestBox = document.getElementById("attestBox");
+    const attestStatus = document.getElementById("attestStatus");
+    if (s.last_attestation) {
+      const a = s.last_attestation;
+      attestBox.className = "attest-box";
+      attestStatus.innerHTML = `✅ <strong>Last Review Attested</strong> by <strong>${a.reviewer}</strong> up to block <code>#${a.attested_up_to_seq}</code> (Head: <span class="hash">${a.verified_chain_head_hash}…</span> · Sig: <span class="hash">${a.attestation_signature.slice(0, 12)}…</span>) at ${a.timestamp}`;
+    } else {
+      attestBox.className = "attest-box warn";
+      attestStatus.textContent = "⚠️ No scheduled review attestation signed yet — sign below to record proof of periodic audit review.";
+    }
+
     const q = document.getElementById("hitlQueue");
     q.innerHTML = s.pending_approvals.length ? s.pending_approvals.map(item => `
       <div class="hitl-item">
         <div><span class="tag HIGH">${item.id}</span><strong>${item.action}</strong> → ${item.target_record}</div>
+        <div style="margin-top:4px;color:var(--cyan);font-size:11.5px;">Agent: <strong>${item.agent_id}</strong> · Owner: <strong>${item.agent_owner}</strong> · Approval Ref: <code>${item.approval_ref}</code></div>
         <div style="margin-top:4px;color:var(--muted);">Assigned Reviewer: <strong>${item.assigned_reviewer}</strong> · Route: ${item.route_model}</div>
         <div style="margin-top:4px;">Sanitized Payload: <code>${item.redacted_text}</code></div>
         <div class="hitl-controls">

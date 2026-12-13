@@ -1,12 +1,13 @@
 """
-DSGVO Shield — Enterprise AI Firewall & EU AI Act Governance Proxy.
+DSGVO Shield v2.1 — Enterprise AI Firewall & EU AI Act / ISO 42001 Governance Proxy.
 Zero external dependencies (Python 3.10+ stdlib).
 
 Core capabilities:
 1. Auto-PII Redaction Gate (German IBAN, Email, Phone, Steuer-ID) + automatic Cloud -> Local Ollama routing.
-2. Risk Firewall (LOW / MEDIUM / HIGH) with Human-in-the-Loop approval gate & Assigned vs. Actual Actor tracking.
-3. Tamper-Evident SHA-256 Cryptographic Audit Chain (persisted to JSONL + real-time chain integrity verification).
-4. Plug-and-Play n8n Webhook Proxy (`POST /v1/guard/execute`) & 1-click EU AI Act Compliance Report export.
+2. Per-Agent Identity Attribution (`agent_id`, `agent_owner`, `approval_ref`) to eliminate blind shared service accounts.
+3. Risk Firewall (LOW / MEDIUM / HIGH) with Human-in-the-Loop approval gate & Assigned vs. Actual Actor tracking.
+4. Tamper-Evident SHA-256 Cryptographic Audit Chain + Signed Periodic Review Attestations (`POST /api/audit/attest`).
+5. Plug-and-Play n8n Webhook Proxy (`POST /v1/guard/execute`) & 1-click EU AI Act Compliance Report export.
 """
 
 from __future__ import annotations
@@ -130,8 +131,10 @@ STATE = {
         "blocked_pending_hitl": 0,
         "approved_executed": 0,
         "rejected_blocked": 0,
+        "review_attestations": 0,
     },
     "pending_approvals": {},
+    "last_attestation": None,
 }
 
 
@@ -142,6 +145,20 @@ def evaluate_guard_request(payload: dict) -> dict:
     raw_text = str(payload.get("text") or "")
     target_record = str(payload.get("target_record") or "CRM / Customer_Records")
     assigned_reviewer = str(payload.get("assigned_reviewer") or "Data Protection Officer (DPO)")
+
+    raw_agent_id = str(payload.get("agent_id") or "").strip()
+    raw_agent_owner = str(payload.get("agent_owner") or "").strip()
+    raw_approval_ref = str(payload.get("approval_ref") or "").strip()
+    agent_id = raw_agent_id or "unregistered-shared-agent"
+    agent_owner = raw_agent_owner or "unassigned"
+    approval_ref = raw_approval_ref or "POLICY-DEFAULT"
+    identity_verified = bool(raw_agent_id and raw_agent_owner)
+    agent_identity = {
+        "agent_id": agent_id,
+        "agent_owner": agent_owner,
+        "approval_ref": approval_ref,
+        "identity_verified": identity_verified,
+    }
 
     redacted_text, pii_findings = redact_pii(raw_text)
     risk = classify_risk(action, pii_findings)
@@ -160,6 +177,10 @@ def evaluate_guard_request(payload: dict) -> dict:
         pending_obj = {
             "id": req_id,
             "source": source,
+            "agent_id": agent_id,
+            "agent_owner": agent_owner,
+            "approval_ref": approval_ref,
+            "identity_verified": identity_verified,
             "action": action,
             "risk": risk,
             "target_record": target_record,
@@ -174,6 +195,10 @@ def evaluate_guard_request(payload: dict) -> dict:
             {
                 "req_id": req_id,
                 "source": source,
+                "agent_id": agent_id,
+                "agent_owner": agent_owner,
+                "approval_ref": approval_ref,
+                "identity_verified": identity_verified,
                 "action": action,
                 "risk": risk,
                 "pii_types": [f["type"] for f in pii_findings],
@@ -186,6 +211,7 @@ def evaluate_guard_request(payload: dict) -> dict:
             "decision": "HOLD_FOR_APPROVAL",
             "risk": risk,
             "route_model": route_model,
+            "agent_identity": agent_identity,
             "pii_findings": pii_findings,
             "redacted_text": redacted_text,
             "approval": pending_obj,
@@ -196,6 +222,10 @@ def evaluate_guard_request(payload: dict) -> dict:
         "FIREWALL_ALLOW",
         {
             "source": source,
+            "agent_id": agent_id,
+            "agent_owner": agent_owner,
+            "approval_ref": approval_ref,
+            "identity_verified": identity_verified,
             "action": action,
             "risk": risk,
             "pii_types": [f["type"] for f in pii_findings],
@@ -207,6 +237,7 @@ def evaluate_guard_request(payload: dict) -> dict:
         "decision": "ALLOWED",
         "risk": risk,
         "route_model": route_model,
+        "agent_identity": agent_identity,
         "pii_findings": pii_findings,
         "redacted_text": redacted_text,
         "audit_hash": audit_rec["hash"][:16],
@@ -219,34 +250,83 @@ def resolve_approval(req_id: str, decision: str, actual_actor: str) -> dict:
         return {"error": "Pending approval not found", "code": 404}
     actor = (actual_actor or item["assigned_reviewer"]).strip()
     delegated = actor != item["assigned_reviewer"]
+    base_details = {
+        "req_id": req_id,
+        "agent_id": item.get("agent_id", "unregistered-shared-agent"),
+        "agent_owner": item.get("agent_owner", "unassigned"),
+        "approval_ref": item.get("approval_ref", "POLICY-DEFAULT"),
+        "action": item["action"],
+        "target_record": item["target_record"],
+        "assigned_reviewer": item["assigned_reviewer"],
+        "actual_actor": actor,
+        "delegated": delegated,
+    }
     if decision == "APPROVE":
         STATE["metrics"]["approved_executed"] += 1
-        rec = AUDIT.append(
-            "HITL_APPROVED_EXECUTED",
-            {
-                "req_id": req_id,
-                "action": item["action"],
-                "target_record": item["target_record"],
-                "assigned_reviewer": item["assigned_reviewer"],
-                "actual_actor": actor,
-                "delegated": delegated,
-            },
-        )
+        rec = AUDIT.append("HITL_APPROVED_EXECUTED", base_details)
         return {"status": "EXECUTED", "req_id": req_id, "actual_actor": actor, "delegated": delegated, "audit_hash": rec["hash"][:16]}
 
     STATE["metrics"]["rejected_blocked"] += 1
-    rec = AUDIT.append(
-        "HITL_REJECTED_BLOCKED",
-        {
-            "req_id": req_id,
-            "action": item["action"],
-            "target_record": item["target_record"],
-            "assigned_reviewer": item["assigned_reviewer"],
-            "actual_actor": actor,
-            "delegated": delegated,
-        },
-    )
+    rec = AUDIT.append("HITL_REJECTED_BLOCKED", base_details)
     return {"status": "BLOCKED", "req_id": req_id, "actual_actor": actor, "delegated": delegated, "audit_hash": rec["hash"][:16]}
+
+
+def record_review_attestation(
+    reviewer: str,
+    reviewer_role: str = "Data Protection Officer (DPO)",
+    review_scope: str = "Scheduled Audit Log Review",
+    notes: str = "",
+) -> dict:
+    """Append a cryptographically chained periodic log-review attestation into the audit log."""
+    chain_check = AUDIT.verify()
+    if not chain_check.get("valid"):
+        return {
+            "error": "Cannot sign review attestation: audit chain integrity check failed",
+            "chain_status": chain_check,
+            "code": 409,
+        }
+
+    clean_reviewer = (reviewer or "").strip() or "Data Protection Officer (DPO)"
+    clean_role = (reviewer_role or "").strip() or "Compliance Reviewer"
+    clean_scope = (review_scope or "").strip() or "Scheduled Audit Log Review"
+    clean_notes = (notes or "").strip()
+    attestation_id = f"ATT-{int(time.time() * 1000) % 100000}"
+    head_hash = chain_check.get("head_hash", GENESIS_HASH)
+    attested_up_to_seq = chain_check.get("checked", 0)
+
+    sig_payload = json.dumps(
+        {
+            "attestation_id": attestation_id,
+            "reviewer": clean_reviewer,
+            "reviewer_role": clean_role,
+            "attested_up_to_seq": attested_up_to_seq,
+            "verified_chain_head_hash": head_hash,
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    attestation_sig = hashlib.sha256(sig_payload.encode("utf-8")).hexdigest()
+
+    details = {
+        "attestation_id": attestation_id,
+        "reviewer": clean_reviewer,
+        "reviewer_role": clean_role,
+        "review_scope": clean_scope,
+        "attested_up_to_seq": attested_up_to_seq,
+        "verified_chain_head_hash": head_hash[:16],
+        "attestation_signature": attestation_sig[:24],
+        "notes": clean_notes or "Chain integrity verified and reviewed on schedule.",
+    }
+    rec = AUDIT.append("AUDIT_REVIEW_ATTESTATION", details)
+    STATE["metrics"]["review_attestations"] += 1
+    summary = {
+        **details,
+        "timestamp": rec["timestamp"],
+        "audit_seq": rec["seq"],
+        "audit_hash": rec["hash"][:16],
+    }
+    STATE["last_attestation"] = summary
+    return {"status": "ATTESTED", "attestation": summary}
 
 
 class ShieldHandler(BaseHTTPRequestHandler):
@@ -277,6 +357,7 @@ class ShieldHandler(BaseHTTPRequestHandler):
                     "metrics": STATE["metrics"],
                     "pending_approvals": list(STATE["pending_approvals"].values()),
                     "chain_status": AUDIT.verify(),
+                    "last_attestation": STATE["last_attestation"],
                     "audit_entries": list(reversed(AUDIT.entries[-30:])),
                 },
             )
@@ -284,9 +365,10 @@ class ShieldHandler(BaseHTTPRequestHandler):
             self._send_json(200, AUDIT.verify())
         elif path == "/api/compliance/export":
             report = {
-                "report_title": "EU AI Act & DSGVO AI Firewall Compliance Report",
+                "report_title": "EU AI Act & ISO 42001 / DSGVO AI Firewall Compliance Report",
                 "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                 "chain_integrity": AUDIT.verify(),
+                "last_review_attestation": STATE["last_attestation"],
                 "metrics": STATE["metrics"],
                 "policy": STATE["policy"],
                 "audit_chain": AUDIT.entries,
@@ -308,6 +390,15 @@ class ShieldHandler(BaseHTTPRequestHandler):
             self._send_json(200, evaluate_guard_request(data))
         elif self.path == "/api/approve":
             res = resolve_approval(data.get("id", ""), data.get("decision", "REJECT"), data.get("actor", ""))
+            code = res.pop("code", 200)
+            self._send_json(code, res)
+        elif self.path == "/api/audit/attest":
+            res = record_review_attestation(
+                reviewer=data.get("reviewer", ""),
+                reviewer_role=data.get("reviewer_role", "Data Protection Officer (DPO)"),
+                review_scope=data.get("review_scope", "Scheduled Audit Log Review"),
+                notes=data.get("notes", ""),
+            )
             code = res.pop("code", 200)
             self._send_json(code, res)
         else:
