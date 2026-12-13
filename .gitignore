@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+dsgvo_audit_chain.jsonl
+.env
+.DS_Store
