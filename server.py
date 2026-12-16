@@ -14,8 +14,11 @@ Core capabilities:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -29,13 +32,20 @@ PORT = 8920
 OLLAMA_BASE = "http://127.0.0.1:11434"
 OLLAMA_URL = f"{OLLAMA_BASE}/api/chat"
 DEFAULT_LOCAL_MODEL = "qwen2.5:7b"
+MAX_BODY_BYTES = 1_048_576  # 1 MB DoS guard
 
 GENESIS_HASH = "0" * 64
+STATE_LOCK = threading.Lock()
 
 PII_PATTERNS = [
     ("IBAN_DE", re.compile(r"\bDE\d{2}(?:\s?\d{4}){4}\s?\d{2}\b", re.IGNORECASE)),
     ("EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
-    ("PHONE_DE", re.compile(r"(?:\+49|0049|01[5-7]\d)[\s/-]?\d{2,4}[\s/-]?\d{3,8}\b")),
+    (
+        "PHONE_DE",
+        re.compile(
+            r"(?:(?:\+49|0049|01[5-7]\d)[\s/-]?\d{2,4}[\s/-]?\d{3,8}|\b0[2-9]\d{1,4}[\s/-]\d{3,8})\b"
+        ),
+    ),
     ("STEUER_ID", re.compile(r"\b\d{2}\s?\d{3}\s?\d{3}\s?\d{3}\b")),
 ]
 
@@ -73,52 +83,56 @@ class AuditChain:
     def __init__(self, path: Path):
         self.path = path
         self.entries: list[dict] = []
+        self._lock = threading.Lock()
         self._load()
 
     def _load(self) -> None:
-        self.entries = []
-        if not self.path.exists():
-            return
-        try:
-            for line in self.path.read_text(encoding="utf-8").splitlines():
-                line = line.strip()
-                if line:
-                    self.entries.append(json.loads(line))
-        except Exception:
+        with self._lock:
             self.entries = []
+            if not self.path.exists():
+                return
+            try:
+                for line in self.path.read_text(encoding="utf-8").splitlines():
+                    line = line.strip()
+                    if line:
+                        self.entries.append(json.loads(line))
+            except Exception:
+                self.entries = []
 
     def append(self, event_type: str, details: dict) -> dict:
-        prev_hash = self.entries[-1]["hash"] if self.entries else GENESIS_HASH
-        core = {
-            "seq": len(self.entries) + 1,
-            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "event_type": event_type,
-            "details": details,
-        }
-        entry_hash = _compute_entry_hash(prev_hash, core)
-        record = {**core, "prev_hash": prev_hash, "hash": entry_hash}
-        self.entries.append(record)
-        try:
-            with self.path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(record, ensure_ascii=False) + "\n")
-        except Exception:
-            pass
-        return record
+        with self._lock:
+            prev_hash = self.entries[-1]["hash"] if self.entries else GENESIS_HASH
+            core = {
+                "seq": len(self.entries) + 1,
+                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "event_type": event_type,
+                "details": details,
+            }
+            entry_hash = _compute_entry_hash(prev_hash, core)
+            record = {**core, "prev_hash": prev_hash, "hash": entry_hash}
+            self.entries.append(record)
+            try:
+                with self.path.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            except Exception:
+                pass
+            return record
 
     def verify(self) -> dict:
-        prev = GENESIS_HASH
-        for idx, rec in enumerate(self.entries, start=1):
-            core = {
-                "seq": rec["seq"],
-                "timestamp": rec["timestamp"],
-                "event_type": rec["event_type"],
-                "details": rec["details"],
-            }
-            expected = _compute_entry_hash(prev, core)
-            if rec.get("prev_hash") != prev or rec.get("hash") != expected:
-                return {"valid": False, "checked": idx, "broken_at_seq": rec.get("seq", idx)}
-            prev = rec["hash"]
-        return {"valid": True, "checked": len(self.entries), "head_hash": prev}
+        with self._lock:
+            prev = GENESIS_HASH
+            for idx, rec in enumerate(self.entries, start=1):
+                core = {
+                    "seq": rec["seq"],
+                    "timestamp": rec["timestamp"],
+                    "event_type": rec["event_type"],
+                    "details": rec["details"],
+                }
+                expected = _compute_entry_hash(prev, core)
+                if rec.get("prev_hash") != prev or rec.get("hash") != expected:
+                    return {"valid": False, "checked": idx, "broken_at_seq": rec.get("seq", idx)}
+                prev = rec["hash"]
+            return {"valid": True, "checked": len(self.entries), "head_hash": prev}
 
 
 AUDIT = AuditChain(AUDIT_FILE)
@@ -473,6 +487,19 @@ def handle_chat_completions(payload: dict, headers: dict | None = None, llm_call
     }
 
 
+def is_authorized(headers: dict | None) -> bool:
+    """Enforce optional Bearer API key when DSGVO_SHIELD_API_KEY is set in environment."""
+    expected = os.environ.get("DSGVO_SHIELD_API_KEY", "").strip()
+    if not expected:
+        return True
+    hdrs = {k.lower(): v for k, v in (headers or {}).items()}
+    auth = hdrs.get("authorization", "").strip()
+    if not auth.lower().startswith("bearer "):
+        return False
+    provided = auth[7:].strip()
+    return hmac.compare_digest(provided, expected)
+
+
 class ShieldHandler(BaseHTTPRequestHandler):
     def _send_cors_headers(self) -> None:
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -505,6 +532,8 @@ class ShieldHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(html_bytes)))
             self.end_headers()
             self.wfile.write(html_bytes)
+        elif not is_authorized(dict(self.headers.items())):
+            self._send_json(401, {"error": "Unauthorized: missing or invalid Bearer token"})
         elif path == "/api/state":
             self._send_json(
                 200,
@@ -548,7 +577,20 @@ class ShieldHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Not found"})
 
     def do_POST(self):
-        length = int(self.headers.get("Content-Length", "0"))
+        if not is_authorized(dict(self.headers.items())):
+            self._send_json(401, {"error": "Unauthorized: missing or invalid Bearer token"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_json(400, {"error": "Invalid Content-Length header"})
+            return
+        if length < 0:
+            self._send_json(400, {"error": "Invalid Content-Length header"})
+            return
+        if length > MAX_BODY_BYTES:
+            self._send_json(413, {"error": f"Payload too large (max {MAX_BODY_BYTES} bytes)"})
+            return
         raw = self.rfile.read(length).decode("utf-8") if length else "{}"
         try:
             data = json.loads(raw)

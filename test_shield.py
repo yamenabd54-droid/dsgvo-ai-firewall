@@ -1,4 +1,6 @@
+import os
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -150,6 +152,42 @@ class TestDsgvoShield(unittest.TestCase):
             )
             self.assertEqual(res["code"], 502)
             self.assertEqual(server.AUDIT.entries[-1]["event_type"], "OPENAI_PROXY_ERROR")
+
+    def test_redacts_german_landline_without_date_false_positive(self):
+        text = "Termin am 16.12.2026, Büro Stuttgart 0711 123456 oder Berlin 030/9876543"
+        redacted, findings = server.redact_pii(text)
+        self.assertIn("16.12.2026", redacted)
+        self.assertEqual(redacted.count("[PHONE_DE_REDACTED]"), 2)
+        self.assertEqual(findings[0]["type"], "PHONE_DE")
+
+    def test_concurrent_audit_chain_append_is_thread_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            chain = server.AuditChain(Path(tmp) / "audit.jsonl")
+            threads = [
+                threading.Thread(target=lambda i=i: chain.append("FIREWALL_ALLOW", {"worker": i}))
+                for i in range(20)
+            ]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            check = chain.verify()
+            self.assertTrue(check["valid"])
+            self.assertEqual(check["checked"], 20)
+
+    def test_optional_bearer_api_key_auth(self):
+        prev = os.environ.pop("DSGVO_SHIELD_API_KEY", None)
+        try:
+            self.assertTrue(server.is_authorized({}))
+            os.environ["DSGVO_SHIELD_API_KEY"] = "top-secret-enterprise-key"
+            self.assertFalse(server.is_authorized({}))
+            self.assertFalse(server.is_authorized({"Authorization": "Bearer wrong-key"}))
+            self.assertTrue(server.is_authorized({"Authorization": "Bearer top-secret-enterprise-key"}))
+        finally:
+            if prev is None:
+                os.environ.pop("DSGVO_SHIELD_API_KEY", None)
+            else:
+                os.environ["DSGVO_SHIELD_API_KEY"] = prev
 
 
 if __name__ == "__main__":
