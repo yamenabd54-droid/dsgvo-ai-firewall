@@ -129,12 +129,13 @@
 <body>
   <header class="topbar">
     <div class="title">
-      <h1>🛡️ DSGVO Shield <span style="font-size:12px;font-weight:700;color:var(--emerald);background:rgba(16,185,129,0.14);padding:3px 9px;border-radius:999px;border:1px solid rgba(16,185,129,0.4);">v2.1 · EU AI Act &amp; ISO 42001</span></h1>
+      <h1>🛡️ DSGVO Shield <span style="font-size:12px;font-weight:700;color:var(--emerald);background:rgba(16,185,129,0.14);padding:3px 9px;border-radius:999px;border:1px solid rgba(16,185,129,0.4);">v3.0 · Live Ollama OpenAI Proxy</span></h1>
       <span id="subTitle">Enterprise AI Firewall · Per-Agent Identity · Auto-PII Redaction · Local Ollama · HITL · Signed Audit Reviews</span>
     </div>
     <div class="pills">
       <button class="btn sec" onclick="toggleLang()" id="langBtn">🇩🇪 Deutsch</button>
       <button class="btn sec" onclick="copyN8n()" id="n8nBtn">Copy n8n Node JSON</button>
+      <span id="ollamaBadge" class="pill cyan">● Checking Ollama…</span>
       <span id="chainBadge" class="pill">● SHA-256 Chain Verified</span>
       <a class="btn sec" href="/api/compliance/export" download="dsgvo_shield_compliance_report.json">Export EU AI Act Report</a>
     </div>
@@ -221,6 +222,20 @@
 
       <button class="btn full" onclick="sendGuard()" id="runBtn">Run Through DSGVO Shield Proxy</button>
       <div id="lastResult" class="result" style="display:none;"></div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+      <h2><span>Live OpenAI-Compatible Proxy → Local Ollama</span></h2>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Drop-in Endpoint: <code>POST /v1/chat/completions</code> (auto-redacts German PII before hitting local Ollama)</div>
+      <label>Local Ollama Model</label>
+      <select id="ollamaModel">
+        <option value="qwen2.5:7b" selected>qwen2.5:7b (Fast DE/EN)</option>
+        <option value="qwen3.5:4b">qwen3.5:4b (Ultra-Fast)</option>
+        <option value="qwen2.5:14b">qwen2.5:14b (High Accuracy)</option>
+      </select>
+      <label>Live Chat Prompt (include German PII to verify redaction)</label>
+      <textarea id="chatPrompt">Fasse in 2 Sätzen auf Deutsch zusammen: Kunde max@firma.de (Tel +49 176 99887766, IBAN DE89 3704 0044 0532 0130 00) fragt nach der Rechnung.</textarea>
+      <button class="btn full" onclick="sendLiveChat()" id="chatBtn">Send Live via /v1/chat/completions</button>
+      <div id="chatResult" class="result" style="display:none;"></div>
     </section>
 
     <!-- RIGHT: HITL QUEUE + CRYPTOGRAPHIC AUDIT CHAIN -->
@@ -257,6 +272,15 @@
 
 <script>
   let uiLang = "EN";
+
+  function esc(val) {
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
 
   const PRESETS = {
     iban: {
@@ -366,13 +390,56 @@
     const box = document.getElementById("lastResult");
     box.style.display = "block";
     box.innerHTML = `
-      <div><span class="tag ${d.risk}">${d.risk} RISK</span><strong>${d.decision}</strong></div>
-      <div style="margin-top:6px;color:var(--muted);">Identity: <strong style="color:var(--cyan)">${d.agent_identity.agent_id}</strong> · Owner: ${d.agent_identity.agent_owner} · Ref: ${d.agent_identity.approval_ref}</div>
-      <div style="margin-top:4px;color:var(--muted);">Route: <strong style="color:var(--emerald)">${d.route_model}</strong></div>
-      <div style="margin-top:6px;">Sanitized Output: <code>${d.redacted_text}</code></div>
-      <div style="margin-top:6px;" class="hash">SHA-256 Block: ${d.audit_hash}…</div>
+      <div><span class="tag ${esc(d.risk)}">${esc(d.risk)} RISK</span><strong>${esc(d.decision)}</strong></div>
+      <div style="margin-top:6px;color:var(--muted);">Identity: <strong style="color:var(--cyan)">${esc(d.agent_identity.agent_id)}</strong> · Owner: ${esc(d.agent_identity.agent_owner)} · Ref: ${esc(d.agent_identity.approval_ref)}</div>
+      <div style="margin-top:4px;color:var(--muted);">Route: <strong style="color:var(--emerald)">${esc(d.route_model)}</strong></div>
+      <div style="margin-top:6px;">Sanitized Output: <code>${esc(d.redacted_text)}</code></div>
+      <div style="margin-top:6px;" class="hash">SHA-256 Block: ${esc(d.audit_hash)}…</div>
     `;
     refreshState();
+  }
+
+  async function sendLiveChat() {
+    const btn = document.getElementById("chatBtn");
+    const box = document.getElementById("chatResult");
+    btn.disabled = true;
+    btn.textContent = "Calling Local Ollama via DSGVO Proxy…";
+    box.style.display = "block";
+    box.innerHTML = `<span style="color:var(--muted);">Redacting PII and querying local Ollama…</span>`;
+    try {
+      const res = await fetch("/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Agent-Id": document.getElementById("agentId").value,
+          "X-Agent-Owner": document.getElementById("agentOwner").value,
+          "X-Approval-Ref": document.getElementById("approvalRef").value
+        },
+        body: JSON.stringify({
+          model: document.getElementById("ollamaModel").value,
+          messages: [{ role: "user", content: document.getElementById("chatPrompt").value }]
+        })
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        box.innerHTML = `<span class="tag HIGH">ERROR</span>${esc(d.error || "Proxy call failed")}`;
+      } else {
+        const reply = d.choices?.[0]?.message?.content || "";
+        const sh = d.dsgvo_shield || {};
+        box.innerHTML = `
+          <div><span class="tag LOW">LOCAL OLLAMA</span><strong>${esc(sh.route || d.model)}</strong></div>
+          <div style="margin-top:6px;color:var(--muted);">Sanitized Prompt Sent to LLM: <code>${esc(sh.sanitized_last_prompt || "")}</code></div>
+          <div style="margin-top:6px;"><strong>LLM Reply:</strong><br/>${esc(reply).replace(/\n/g, "<br/>")}</div>
+          <div style="margin-top:6px;" class="hash">SHA-256 Block: ${esc(sh.audit_hash || "")}… · PII Redacted: ${esc((sh.pii_types || []).join(", ") || "None")}</div>
+        `;
+      }
+    } catch (err) {
+      box.innerHTML = `<span class="tag HIGH">ERROR</span>${esc(err)}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Send Live via /v1/chat/completions";
+      refreshState();
+    }
   }
 
   async function decide(id, decision) {
@@ -436,7 +503,7 @@
     if (s.last_attestation) {
       const a = s.last_attestation;
       attestBox.className = "attest-box";
-      attestStatus.innerHTML = `✅ <strong>Last Review Attested</strong> by <strong>${a.reviewer}</strong> up to block <code>#${a.attested_up_to_seq}</code> (Head: <span class="hash">${a.verified_chain_head_hash}…</span> · Sig: <span class="hash">${a.attestation_signature.slice(0, 12)}…</span>) at ${a.timestamp}`;
+      attestStatus.innerHTML = `✅ <strong>Last Review Attested</strong> by <strong>${esc(a.reviewer)}</strong> up to block <code>#${esc(a.attested_up_to_seq)}</code> (Head: <span class="hash">${esc(a.verified_chain_head_hash)}…</span> · Sig: <span class="hash">${esc(a.attestation_signature.slice(0, 12))}…</span>) at ${esc(a.timestamp)}`;
     } else {
       attestBox.className = "attest-box warn";
       attestStatus.textContent = "⚠️ No scheduled review attestation signed yet — sign below to record proof of periodic audit review.";
@@ -445,34 +512,58 @@
     const q = document.getElementById("hitlQueue");
     q.innerHTML = s.pending_approvals.length ? s.pending_approvals.map(item => `
       <div class="hitl-item">
-        <div><span class="tag HIGH">${item.id}</span><strong>${item.action}</strong> → ${item.target_record}</div>
-        <div style="margin-top:4px;color:var(--cyan);font-size:11.5px;">Agent: <strong>${item.agent_id}</strong> · Owner: <strong>${item.agent_owner}</strong> · Approval Ref: <code>${item.approval_ref}</code></div>
-        <div style="margin-top:4px;color:var(--muted);">Assigned Reviewer: <strong>${item.assigned_reviewer}</strong> · Route: ${item.route_model}</div>
-        <div style="margin-top:4px;">Sanitized Payload: <code>${item.redacted_text}</code></div>
+        <div><span class="tag HIGH">${esc(item.id)}</span><strong>${esc(item.action)}</strong> → ${esc(item.target_record)}</div>
+        <div style="margin-top:4px;color:var(--cyan);font-size:11.5px;">Agent: <strong>${esc(item.agent_id)}</strong> · Owner: <strong>${esc(item.agent_owner)}</strong> · Approval Ref: <code>${esc(item.approval_ref)}</code></div>
+        <div style="margin-top:4px;color:var(--muted);">Assigned Reviewer: <strong>${esc(item.assigned_reviewer)}</strong> · Route: ${esc(item.route_model)}</div>
+        <div style="margin-top:4px;">Sanitized Payload: <code>${esc(item.redacted_text)}</code></div>
         <div class="hitl-controls">
-          <select id="actor-${item.id}">
-            <option value="${item.assigned_reviewer}">Actual Actor: ${item.assigned_reviewer}</option>
+          <select id="actor-${esc(item.id)}">
+            <option value="${esc(item.assigned_reviewer)}">Actual Actor: ${esc(item.assigned_reviewer)}</option>
             <option value="Head of IT Security (Delegated)">Actual Actor: Head of IT Security (Delegated)</option>
             <option value="Finance Lead (Delegated)">Actual Actor: Finance Lead (Delegated)</option>
           </select>
-          <button class="btn" onclick="decide('${item.id}', 'APPROVE')">Approve &amp; Execute</button>
-          <button class="btn danger" onclick="decide('${item.id}', 'REJECT')">Reject &amp; Block</button>
+          <button class="btn" onclick="decide('${esc(item.id)}', 'APPROVE')">Approve &amp; Execute</button>
+          <button class="btn danger" onclick="decide('${esc(item.id)}', 'REJECT')">Reject &amp; Block</button>
         </div>
       </div>
     `).join("") : `<p style="color:var(--muted);font-size:12px;">No high-risk actions awaiting approval.</p>`;
 
     document.getElementById("auditBody").innerHTML = s.audit_entries.length ? s.audit_entries.map(e => `
       <tr>
-        <td>#${e.seq}</td>
-        <td>${e.timestamp.split("T")[1]}</td>
-        <td><strong>${e.event_type}</strong></td>
-        <td><code>${JSON.stringify(e.details)}</code></td>
-        <td class="hash">${e.hash.slice(0, 12)}…</td>
+        <td>#${esc(e.seq)}</td>
+        <td>${esc(e.timestamp.split("T")[1])}</td>
+        <td><strong>${esc(e.event_type)}</strong></td>
+        <td><code>${esc(JSON.stringify(e.details))}</code></td>
+        <td class="hash">${esc(e.hash.slice(0, 12))}…</td>
       </tr>
     `).join("") : `<tr><td colspan="5" style="color:var(--muted)">No audit blocks yet.</td></tr>`;
   }
 
+  async function checkOllama() {
+    try {
+      const res = await fetch("/api/ollama/health");
+      const h = await res.json();
+      const b = document.getElementById("ollamaBadge");
+      if (h.online) {
+        b.className = "pill";
+        b.textContent = `● Ollama Online (${h.models.length} local models)`;
+        if (h.models.length) {
+          const sel = document.getElementById("ollamaModel");
+          sel.innerHTML = h.models.map(m => `<option value="${esc(m)}" ${m === h.default_model ? "selected" : ""}>${esc(m)} (Local On-Premise)</option>`).join("");
+        }
+      } else {
+        b.className = "pill danger";
+        b.textContent = "○ Ollama Offline (start ollama)";
+      }
+    } catch {
+      const b = document.getElementById("ollamaBadge");
+      b.className = "pill danger";
+      b.textContent = "○ Ollama Unreachable";
+    }
+  }
+
   refreshState();
+  checkOllama();
 </script>
 </body>
 </html>

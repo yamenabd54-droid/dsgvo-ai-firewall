@@ -1,4 +1,4 @@
-# 🛡️ DSGVO Shield v2.1 — Enterprise AI Firewall & EU AI Act / ISO 42001 Governance
+# 🛡️ DSGVO Shield v3.0 — Enterprise AI Firewall, OpenAI-Compatible Local Ollama Proxy & EU AI Act Governance
 
 A zero-dependency **DSGVO / EU AI Act Firewall & Governance Proxy** for **n8n workflows** and **AI Agents** — designed specifically for German & European enterprises deploying LLMs safely in production.
 
@@ -13,7 +13,8 @@ Before European enterprises allow AI agents to touch CRM, ERP, or customer commu
 3. **Risk-Based Human-in-the-Loop Firewall (`LOW` / `MEDIUM` / `HIGH`):** High-risk actions (`send_email`, `update_invoice`, `delete_record`, `create_booking`) are automatically held in an approval queue showing the exact sanitized payload, `Agent Identity`, `Target Record`, `Assigned Reviewer`, and **`Actual Actor`** (`Delegated=True/False`).
 4. **Tamper-Proof SHA-256 Audit Chain:** Every firewall decision is cryptographically chained (`prev_hash` → `SHA-256`) in `dsgvo_audit_chain.jsonl` with 1-click **Verify Chain Integrity** and **EU AI Act / ISO 42001 Compliance Report JSON Export** (`GET /api/compliance/export`).
 5. **Signed Periodic Log Review Attestations (`v2.1`):** Auditors/DPOs can sign scheduled log-review checkpoints (`POST /api/audit/attest`), appending an `AUDIT_REVIEW_ATTESTATION` block with reviewer identity, timestamp, and verified chain head hash (blocked with `409 Conflict` if tampering is detected).
-6. **Plug-and-Play `n8n` Webhook Proxy:** Drop `POST /v1/guard/execute` in front of any `n8n` AI Agent node.
+6. **Live OpenAI-Compatible Local Ollama Proxy (`v3.0`):** Point any `n8n` OpenAI Chat Model node or SDK to `http://127.0.0.1:8920/v1` (`POST /v1/chat/completions`, `GET /v1/models`) — German PII is automatically redacted before hitting local `Ollama` (`qwen2.5:7b`), and every call is cryptographically audited.
+7. **Plug-and-Play `n8n` Webhook Proxy:** Drop `POST /v1/guard/execute` in front of any `n8n` AI Agent node.
 
 ## Quick Start
 

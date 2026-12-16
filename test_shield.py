@@ -107,6 +107,50 @@ class TestDsgvoShield(unittest.TestCase):
             self.assertEqual(att["code"], 409)
             self.assertIn("error", att)
 
+    def test_openai_chat_completions_redacts_pii_and_audits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server.AUDIT = server.AuditChain(Path(tmp) / "audit.jsonl")
+            captured = {}
+
+            def fake_ollama(messages, model):
+                captured["messages"] = messages
+                captured["model"] = model
+                return {
+                    "content": "Zusammenfassung erstellt ohne sensible Daten.",
+                    "model": model,
+                    "prompt_tokens": 24,
+                    "completion_tokens": 12,
+                }
+
+            res = server.handle_chat_completions(
+                {
+                    "model": "gpt-4o",
+                    "messages": [
+                        {"role": "user", "content": "Kunde max@firma.de, IBAN DE89 3704 0044 0532 0130 00"}
+                    ],
+                },
+                headers={"X-Agent-Id": "agent-n8n-chat-01", "X-Agent-Owner": "Yamen", "X-Approval-Ref": "POL-01"},
+                llm_caller=fake_ollama,
+            )
+            self.assertEqual(res["object"], "chat.completion")
+            self.assertEqual(captured["model"], server.DEFAULT_LOCAL_MODEL)
+            self.assertIn("[EMAIL_REDACTED]", captured["messages"][0]["content"])
+            self.assertIn("[IBAN_DE_REDACTED]", captured["messages"][0]["content"])
+            self.assertTrue(res["dsgvo_shield"]["pii_redacted"])
+            self.assertEqual(res["dsgvo_shield"]["agent_identity"]["agent_id"], "agent-n8n-chat-01")
+            self.assertEqual(server.AUDIT.entries[-1]["event_type"], "OPENAI_PROXY_CHAT")
+            self.assertTrue(server.AUDIT.verify()["valid"])
+
+    def test_openai_chat_completions_handles_ollama_offline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server.AUDIT = server.AuditChain(Path(tmp) / "audit.jsonl")
+            res = server.handle_chat_completions(
+                {"model": "qwen2.5:7b", "messages": [{"role": "user", "content": "Hallo"}]},
+                llm_caller=lambda m, mod: {"error": "Connection refused", "code": 502},
+            )
+            self.assertEqual(res["code"], 502)
+            self.assertEqual(server.AUDIT.entries[-1]["event_type"], "OPENAI_PROXY_ERROR")
+
 
 if __name__ == "__main__":
     unittest.main()
