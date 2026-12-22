@@ -40,7 +40,7 @@ python mcp_server.py
 - `generate_llms_txt` — GEO / AI-Traffic `llms.txt` & `Schema.org JSON-LD` generator for Shopify stores & German websites
 - `audit_prompt_safety` — Combined DSGVO redaction + prompt-injection detection + audit attestation
 
-**Live Interactive Browser Demo:** https://lab-ultron.netlify.app/scanner.html
+**Live Interactive Browser Demo:** https://kortex-labs.netlify.app/scanner.html
 
 ## Run Automated Security & MCP Tests
 
@@ -51,5 +51,5 @@ python -m unittest discover -p "test_*.py" -v
 ## Author
 
 **Mohamad Yamen Abdullah** — AI Solutions Engineer (`n8n`, `Python`, `Ollama`, `AI Governance`, `DSGVO`) · Stuttgart, Germany  
-- Portfolio: https://lab-ultron.netlify.app/
+- Portfolio: https://kortex-labs.netlify.app/
 - LinkedIn: https://www.linkedin.com/in/mohamad-yamen-abdullah-393909370/
