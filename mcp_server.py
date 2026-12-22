@@ -10,7 +10,7 @@ Tools exposed:
   3. generate_llms_txt    — GEO / llms.txt & Schema.org generator for Shopify/DE sites
   4. audit_prompt_safety  — Combined DSGVO + prompt-injection + audit attestation
 
-Author: Mohamad Yamen Abdullah (ULTRON-LABS, Stuttgart)
+Author: Mohamad Yamen Abdullah (KORTEX Labs, Stuttgart)
 """
 
 from __future__ import annotations
