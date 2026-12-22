@@ -2,6 +2,8 @@
 
 A zero-dependency **DSGVO / EU AI Act Firewall & Governance Proxy** for **n8n workflows** and **AI Agents** — designed specifically for German & European enterprises deploying LLMs safely in production.
 
+![KORTEX Live AI Suite — DSGVO Shield, EU AI Act & Shopify GEO Scanner](kortex_scanner_hd.png)
+
 ![DSGVO Shield — Enterprise AI Firewall](shield_preview.png)
 
 ## Why This Matters
