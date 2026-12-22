@@ -24,10 +24,26 @@ python server.py
 ```
 Open `http://127.0.0.1:8920/` in your browser.
 
-## Run Automated Security & Tamper-Detection Tests
+## 🤖 Model Context Protocol (MCP) Server (`v3.2`)
+
+Run DSGVO Shield as a **zero-dependency MCP Server** (JSON-RPC 2.0 over `stdio`) for **Claude Desktop, Microsoft Foundry, Cursor, or Antigravity**:
 
 ```bash
-python -m unittest test_shield.py -v
+python mcp_server.py
+```
+
+**Exposed MCP Tools:**
+- `dsgvo_redact_text` — German PII redaction (`DE_IBAN`, `UST_ID`, `EMAIL`, `PHONE_DE`, `STEUER_ID`, `IPV4`, `DATE_DOB`, `PLZ_DE`) + SHA-256 audit hash
+- `eu_ai_act_classify` — EU AI Act (2024/1689) risk tier classifier (`PROHIBITED` / `HIGH_RISK` / `LIMITED_RISK` / `MINIMAL_RISK`) + compliance checklist
+- `generate_llms_txt` — GEO / AI-Traffic `llms.txt` & `Schema.org JSON-LD` generator for Shopify stores & German websites
+- `audit_prompt_safety` — Combined DSGVO redaction + prompt-injection detection + audit attestation
+
+**Live Interactive Browser Demo:** https://lab-ultron.netlify.app/scanner.html
+
+## Run Automated Security & MCP Tests
+
+```bash
+python -m unittest discover -p "test_*.py" -v
 ```
 
 ## Author
