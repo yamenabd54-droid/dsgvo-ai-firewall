@@ -16,8 +16,8 @@ from mcp_server import (
 class TestDsgvoShieldMcpServer(unittest.TestCase):
     def test_dsgvo_redacts_german_pii(self):
         sample = (
-            "Kunde Max Mustermann (max@firma.de), Tel +49 170 0000000, "
-            "IBAN DE89 3704 0044 0532 0130 00, 70329 Stuttgart."
+            "Kunde Max Mustermann (max@firma.de), Tel +49 170 1234567, "
+            "IBAN DE89 3704 0044 0532 0130 00, 70173 Stuttgart."
         )
         res = redact_german_pii(sample)
         self.assertEqual(res["status"], "REDACTED")
